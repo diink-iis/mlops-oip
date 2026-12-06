@@ -1,0 +1,130 @@
+name: Test, build and publish OIP image
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: mlops-oip-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build test image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: mlops-oip:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          provenance: false
+
+      - name: Audit image size and Python dependencies
+        run: python3 scripts/audit_image.py mlops-oip:ci --output reports/ci-image-audit.json
+
+      - name: Verify offline inference
+        run: >-
+          docker run --rm --network none --read-only --entrypoint python mlops-oip:ci
+          -c 'from app.model import Model; print(Model().metadata())'
+
+      - name: Start resource-limited server
+        run: >-
+          docker run -d --name oip-ci --cpus=4 --memory=2g --read-only
+          --tmpfs /tmp:rw,noexec,nosuid,size=32m
+          -p 127.0.0.1:8000:8000 mlops-oip:ci
+
+      - name: Contract tests and seeded fuzzing against container
+        env:
+          OIP_BASE_URL: http://127.0.0.1:8000
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Load test
+        run: |
+          for concurrency in 1 4 16; do
+            python3 scripts/load_test.py --concurrency "$concurrency" --duration 20 \
+              --environment "GitHub runner linux/amd64; container CPU quota 4, RAM limit 2 GiB; host and client share runner" \
+              --output "reports/ci-load-c${concurrency}.json"
+          done
+          docker stats --no-stream oip-ci > reports/ci-container-stats.txt
+
+      - name: Generate SPDX SBOM
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: mlops-oip:ci
+          format: spdx-json
+          output-file: reports/ci-sbom.spdx.json
+          upload-artifact: false
+
+      - name: Verify SBOM Python dependency allowlist
+        run: python3 scripts/check_sbom.py reports/ci-sbom.spdx.json
+
+      - name: Select registry image
+        id: image
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish tested source with SBOM and provenance
+        id: publish
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ steps.image.outputs.name }}:latest
+            ${{ steps.image.outputs.name }}:sha-${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          sbom: true
+          provenance: mode=max
+          cache-from: type=gha
+
+      - name: Verify anonymous registry access and compressed size
+        if: steps.publish.outcome == 'success'
+        env:
+          PUBLIC_IMAGE: ${{ steps.image.outputs.name }}@${{ steps.publish.outputs.digest }}
+        run: |
+          python3 scripts/verify_public.py "$PUBLIC_IMAGE" --output reports/ci-registry.json
+          anonymous_config=$(mktemp -d)
+          docker --config "$anonymous_config" pull "$PUBLIC_IMAGE"
+
+      - name: Save logs
+        if: always()
+        run: |
+          mkdir -p reports
+          docker logs oip-ci > reports/ci-server.log 2>&1 || true
+          docker rm -f oip-ci || true
+
+      - name: Upload verification artifacts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: oip-verification-${{ github.sha }}
+          path: reports/ci-*
+          if-no-files-found: warn
+          retention-days: 30
