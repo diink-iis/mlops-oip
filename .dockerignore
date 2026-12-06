@@ -1,0 +1,10 @@
+**
+!requirements.txt
+!model.lock.json
+!app/
+!app/**
+!scripts/
+!scripts/download_model.py
+!THIRD_PARTY_NOTICES.md
+**/__pycache__
+**/*.pyc
