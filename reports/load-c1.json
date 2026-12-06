@@ -1,0 +1,54 @@
+{
+  "timestamp_utc": "2026-12-01T21:14:06.328413+00:00",
+  "environment": "Docker Desktop on macOS arm64; linux/amd64 emulation; CPU quota 4; RAM limit 2 GiB; 4 uvicorn workers; client on host",
+  "client_platform": "macOS-27.0-arm64-arm-64bit",
+  "url": "http://127.0.0.1:18000",
+  "model_metadata": {
+    "name": "mnist",
+    "versions": [
+      "1"
+    ],
+    "platform": "onnx_onnxv1",
+    "inputs": [
+      {
+        "name": "Input3",
+        "datatype": "FP32",
+        "shape": [
+          1,
+          1,
+          28,
+          28
+        ]
+      }
+    ],
+    "outputs": [
+      {
+        "name": "Plus214_Output_0",
+        "datatype": "FP32",
+        "shape": [
+          1,
+          10
+        ]
+      }
+    ]
+  },
+  "mode": "closed-loop; HTTP keep-alive",
+  "concurrency": 1,
+  "requested_duration_seconds": 30.0,
+  "elapsed_seconds": 30.003791041992372,
+  "requests": 6234,
+  "successes": 6234,
+  "errors": {},
+  "http_statuses": {
+    "200": 6234
+  },
+  "requests_per_second": 207.7737440337152,
+  "successes_per_second": 207.7737440337152,
+  "successful_latency_ms": {
+    "mean": 4.8107683822134995,
+    "p50": 4.759709001518786,
+    "p95": 5.029167004977353,
+    "p99": 5.657708999933675,
+    "max": 25.054500001715496
+  }
+}

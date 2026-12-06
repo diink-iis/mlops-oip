@@ -1,0 +1,4 @@
+# Runtime only; numpy/protobuf are dependencies of the permitted onnx package.
+fastapi>=0.115,<1
+uvicorn>=0.34,<1
+onnx>=1.18,<2

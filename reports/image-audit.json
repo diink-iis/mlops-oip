@@ -1,0 +1,30 @@
+{
+  "image": "mlops-oip:local",
+  "image_id": "sha256:f7398bc2313abb6efa034247e83d0a0826fd1f6a3f592027bec14b3d640212e1",
+  "architecture": "amd64",
+  "size_bytes": 373340294,
+  "size_limit_bytes": 1000000000,
+  "user": "10001:10001",
+  "packages": {
+    "uvicorn": "0.55.0",
+    "ml-dtypes": "0.7.0",
+    "annotated-doc": "0.0.7",
+    "annotated-types": "0.8.0",
+    "fastapi": "0.165.0",
+    "pydantic-core": "2.50.5",
+    "opentelemetry-api": "1.45.2",
+    "pydantic": "2.14.4",
+    "numpy": "2.4.6",
+    "click": "8.5.1",
+    "starlette": "1.10.0",
+    "onnx": "1.23.2",
+    "typing-inspection": "0.4.5",
+    "typing-extensions": "4.16.0",
+    "protobuf": "7.36.2",
+    "anyio": "4.16.0",
+    "h11": "0.16.0",
+    "idna": "3.20"
+  },
+  "unexpected_packages": [],
+  "version_mismatches": {}
+}
